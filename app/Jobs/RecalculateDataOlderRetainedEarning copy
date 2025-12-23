@@ -1,0 +1,224 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Models\Account;
+use App\Models\Company;
+use App\Models\JournalEntry;
+use App\Models\JournalEntryItem;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
+use Exception;
+use Carbon\Carbon;
+
+
+class RecalculateDataOlderRetainedEarning implements ShouldQueue
+{
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    protected $company_id, $year;
+
+    public function __construct($company_id, $year)
+    {
+        $this->company_id = $company_id;
+        $this->year = $year;
+    }
+
+    public function handle()
+    {
+        $company = Company::find($this->company_id);
+
+        $currentYear = Carbon::now()->year;
+
+        $oldestDate = JournalEntry::where('team_id', $company->team_id)
+        ->min('date');
+
+        $firstYear = Carbon::parse($oldestDate)->year - 1;
+
+        for ($year = $firstYear; $year < $currentYear; $year++) {
+                $accountArr = [];
+
+                $accountRetainedEarning = Account::where('admin_name', 'Retained Earnings')->where('team_id', $company->team_id)->first();
+
+                if ($accountRetainedEarning) {
+                    $income =  $this->listingIncomes($company->team_id, $year);
+                    $sales = $this->listingCostOfSales($company->team_id, $year);
+                    $otherIncome = $this->listingOtherIncomes($company->team_id, $year);
+                    $expenses = $this->listingExpenses($company->team_id, $year);
+                    $taxation = $this->listingTaxations($company->team_id, $year);
+
+                    $totalAll = $income - $sales - $otherIncome - $expenses - $taxation;
+
+                    $previousJournalEntryItem = JournalEntryItem::where('description', 'Carry Forward ' . $year-1)
+                            ->where('team_id', $company->team_id)
+                            ->where('is_carry_forward', 'yes')
+                            ->where('account_id', $accountRetainedEarning->id)
+                            ->first();
+
+                    $previousJournalEntry = JournalEntry::where('description', 'Carry Forward ' . $year)
+                        ->where('team_id', $company->team_id)
+                        ->first();
+
+                    if ($previousJournalEntry) {
+                        $previousJournalEntry->amount = $previousJournalEntry->amount + $totalAll;
+
+                        if ($previousJournalEntryItem) {
+                            $previousJournalEntry->amount = $previousJournalEntry->amount + $totalAll + $previousJournalEntryItem->credit_amount;
+                        }
+
+                        $previousJournalEntry->save();
+                    }
+
+                    if ($totalAll != 0) {
+                        $journalEntryItem = JournalEntryItem::updateOrCreate(
+                            [
+                                'journal_entry_id' => $previousJournalEntry->id,
+                                'account_id' => $accountRetainedEarning->id,
+                                'description' => 'Carry Forward ' . $year,
+                                'team_id' => $company->team_id,
+                            ],
+                            [
+                                'debit_amount' => 0,
+                                'credit_amount' => $totalAll + ($previousJournalEntryItem ? $previousJournalEntryItem->credit_amount : 0),
+                                'is_carry_forward' => 'yes',
+                            ]
+                        );
+                    }
+                }
+            }
+    }
+
+    public function generateRandomCode()
+    {
+        do {
+            // Generate a random 5-digit number
+            $randomNumber = str_pad(rand(0, 99999), 5, '0', STR_PAD_LEFT);
+            $this->randomCode = 'JE-' . $randomNumber;
+
+            // Check if the generated code already exists in the database
+            $exists = JournalEntry::where('code', $this->randomCode)->exists();
+        } while ($exists);
+
+        return $this->randomCode;
+    }
+
+    public function listingIncomes($team_id, $year)
+    {
+        $dateFrom = Carbon::createFromDate($year, 1, 1)->startOfDay();
+        $dateTo = Carbon::createFromDate($year, 12, 31)->endOfDay();
+
+        $journalItem = JournalEntryItem::where('team_id', $team_id)
+        ->whereHas('account', function ($innerSubquery2) {
+            $innerSubquery2->where('account_type_id', 6);
+        })
+        ->whereHas('journalEntry', function ($subquery) use ($dateFrom, $dateTo) {
+            $subquery->whereBetween('date', [$dateFrom, $dateTo])->where('is_carry_monthly', 'no');
+        })
+        ->get();
+
+        $netValue = 0;
+
+        foreach ($journalItem as $item) {
+            $netValue += $item->credit_amount;
+        }
+
+        return $netValue;
+    }
+
+    public function listingCostOfSales($team_id, $year)
+    {
+        $dateFrom = Carbon::createFromDate($year, 1, 1)->startOfDay();
+        $dateTo = Carbon::createFromDate($year, 12, 31)->endOfDay();
+
+        $journalItem = JournalEntryItem::where('team_id', $team_id)
+        ->whereHas('account', function ($innerSubquery2) {
+            $innerSubquery2->where('account_type_id', 9);
+        })
+        ->whereHas('journalEntry', function ($subquery) use ($dateFrom, $dateTo) {
+            $subquery->whereBetween('date', [$dateFrom, $dateTo])->where('is_carry_monthly', 'no');
+        })
+        ->get();
+
+        $netValue = 0;
+
+        foreach ($journalItem as $item) {
+            $netValue += $item->debit_amount - $item->credit_amount;
+        }
+
+        return $netValue;
+    }
+
+    public function listingOtherIncomes($team_id, $year)
+    {
+        $dateFrom = Carbon::createFromDate($year, 1, 1)->startOfDay();
+        $dateTo = Carbon::createFromDate($year, 12, 31)->endOfDay();
+
+        $journalItem = JournalEntryItem::where('team_id', $team_id)
+        ->whereHas('account', function ($innerSubquery2) {
+            $innerSubquery2->where('account_type_id', 7);
+        })
+        ->whereHas('journalEntry', function ($subquery) use ($dateFrom, $dateTo) {
+            $subquery->whereBetween('date', [$dateFrom, $dateTo])->where('is_carry_monthly', 'no');
+        })
+        ->get();
+
+        $netValue = 0;
+
+        foreach ($journalItem as $item) {
+            $netValue += $item->credit_amount;
+        }
+
+        return $netValue;
+    }
+
+    public function listingExpenses($team_id, $year)
+    {
+        $dateFrom = Carbon::createFromDate($year, 1, 1)->startOfDay();
+        $dateTo = Carbon::createFromDate($year, 12, 31)->endOfDay();
+
+        $journalItem = JournalEntryItem::where('team_id', $team_id)
+        ->whereHas('account', function ($innerSubquery2) {
+            $innerSubquery2->where('account_type_id', 8);
+        })
+        ->whereHas('journalEntry', function ($subquery) use ($dateFrom, $dateTo) {
+            $subquery->whereBetween('date', [$dateFrom, $dateTo])->where('is_carry_monthly', 'no');
+        })
+        ->get();
+
+        $netValue = 0;
+
+        foreach ($journalItem as $item) {
+            $netValue += $item->debit_amount - $item->credit_amount;
+        }
+
+        return $netValue;
+    }
+
+    public function listingTaxations($team_id, $year)
+    {
+        $dateFrom = Carbon::createFromDate($year, 1, 1)->startOfDay();
+        $dateTo = Carbon::createFromDate($year, 12, 31)->endOfDay();
+
+        $journalItem = JournalEntryItem::where('team_id', $team_id)
+        ->whereHas('account', function ($innerSubquery2) {
+            $innerSubquery2->where('account_type_id', 10);
+        })
+        ->whereHas('journalEntry', function ($subquery) use ($dateFrom, $dateTo) {
+            $subquery->whereBetween('date', [$dateFrom, $dateTo])->where('is_carry_monthly', 'no');
+        })
+        ->get();
+
+        $netValue = 0;
+
+        foreach ($journalItem as $item) {
+            $netValue += $item->debit_amount - $item->credit_amount;
+        }
+
+        return $netValue;
+    }
+}

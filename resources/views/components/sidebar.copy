@@ -1,0 +1,488 @@
+<nav class="md:left-0 md:block md:fixed md:top-0 md:bottom-0 md:overflow-y-auto md:flex-row md:flex-nowrap md:overflow-hidden shadow-xl bg-white flex flex-wrap items-center justify-between relative md:w-64 z-10 py-4 px-6">
+    <div class="md:flex-col md:items-stretch md:min-h-full md:flex-nowrap px-0 flex flex-wrap items-center justify-between w-full mx-auto">
+        <button class="cursor-pointer text-black opacity-50 md:hidden px-3 py-1 text-xl leading-none bg-transparent rounded border border-solid border-transparent" type="button" onclick="toggleNavbar('example-collapse-sidebar')">
+            <i class="fas fa-bars"></i>
+        </button>
+        <a class="md:block text-left md:pb-2 text-blueGray-700 mr-0 inline-block whitespace-nowrap text-sm uppercase font-bold p-4 px-0" href="{{ route('admin.home') }}">
+            {{ trans('panel.site_title') }}
+        </a>
+        <div class="md:flex md:flex-col md:items-stretch md:opacity-100 md:relative md:mt-4 md:shadow-none shadow absolute top-0 left-0 right-0 z-40 overflow-y-auto overflow-x-hidden h-auto items-center flex-1 rounded hidden" id="example-collapse-sidebar">
+            <div class="md:min-w-full md:hidden block pb-4 mb-4 border-b border-solid border-blueGray-300">
+                <div class="flex flex-wrap">
+                    <div class="w-6/12">
+                        <a class="md:block text-left md:pb-2 text-blueGray-700 mr-0 inline-block whitespace-nowrap text-sm uppercase font-bold p-4 px-0" href="{{ route('admin.home') }}">
+                            {{ trans('panel.site_title') }}
+                        </a>
+                    </div>
+                    <div class="w-6/12 flex justify-end">
+                        <button type="button" class="cursor-pointer text-black opacity-50 md:hidden px-3 py-1 text-xl leading-none bg-transparent rounded border border-solid border-transparent" onclick="toggleNavbar('example-collapse-sidebar')">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+
+
+            <!-- Divider -->
+            <div class="flex md:hidden">
+                @if(file_exists(app_path('Http/Livewire/LanguageSwitcher.php')))
+                    <livewire:language-switcher />
+                @endif
+            </div>
+            <hr class="mb-6 md:min-w-full" />
+            <!-- Heading -->
+
+            <ul class="md:flex-col md:min-w-full flex flex-col list-none">
+                <li class="items-center">
+                    <a href="{{ route("admin.home") }}" class="{{ request()->is("admin") ? "sidebar-nav-active" : "sidebar-nav" }}">
+                        <i class="fas fa-tv"></i>
+                        {{ trans('global.dashboard') }}
+                    </a>
+                </li>
+
+                @can('contact_access')
+                    <li class="items-center">
+                        <a class="{{ request()->is("admin/contacts*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.contacts.index") }}">
+                            <i class="fa-fw c-sidebar-nav-icon fas fa-address-book">
+                            </i>
+                            {{ trans('cruds.contact.title') }}
+                        </a>
+                    </li>
+                @endcan
+                @can('sale_access')
+                    <li class="items-center">
+                        <a class="has-sub {{ request()->is("admin/invoices*")||request()->is("admin/invoice-items*")||request()->is("admin/payments*")||request()->is("admin/quotations*")||request()->is("admin/quotation-items*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="#" onclick="window.openSubNav(this)">
+                            <i class="fa-fw fas c-sidebar-nav-icon fa-cogs">
+                            </i>
+                            {{ trans('cruds.sale.title') }}
+                        </a>
+                        <ul class="ml-4 subnav hidden">
+                            @can('invoice_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/invoices*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.invoices.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.invoice.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('invoice_item_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/invoice-items*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.invoice-items.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.invoiceItem.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('payment_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/payments*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.payments.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.payment.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('quotation_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/quotations*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.quotations.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.quotation.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('quotation_item_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/quotation-items*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.quotation-items.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.quotationItem.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                        </ul>
+                    </li>
+                @endcan
+                @can('purchase_access')
+                    <li class="items-center">
+                        <a class="has-sub {{ request()->is("admin/purchase-orders*")||request()->is("admin/purchase-order-items*")||request()->is("admin/purchase-payments*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="#" onclick="window.openSubNav(this)">
+                            <i class="fa-fw fas c-sidebar-nav-icon fa-cogs">
+                            </i>
+                            {{ trans('cruds.purchase.title') }}
+                        </a>
+                        <ul class="ml-4 subnav hidden">
+                            @can('purchase_order_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/purchase-orders*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.purchase-orders.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.purchaseOrder.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('purchase_order_item_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/purchase-order-items*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.purchase-order-items.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.purchaseOrderItem.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('purchase_payment_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/purchase-payments*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.purchase-payments.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.purchasePayment.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                        </ul>
+                    </li>
+                @endcan
+                @can('transaction_access')
+                    <li class="items-center">
+                        <a class="{{ request()->is("admin/transactions*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.transactions.index") }}">
+                            <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                            </i>
+                            {{ trans('cruds.transaction.title') }}
+                        </a>
+                    </li>
+                @endcan
+                @can('item_access')
+                    <li class="items-center">
+                        <a class="{{ request()->is("admin/items*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.items.index") }}">
+                            <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                            </i>
+                            {{ trans('cruds.item.title') }}
+                        </a>
+                    </li>
+                @endcan
+                @can('accounting_access')
+                    <li class="items-center">
+                        <a class="has-sub {{ request()->is("admin/journal-entries*")||request()->is("admin/journal-entry-items*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="#" onclick="window.openSubNav(this)">
+                            <i class="fa-fw fas c-sidebar-nav-icon fa-cogs">
+                            </i>
+                            {{ trans('cruds.accounting.title') }}
+                        </a>
+                        <ul class="ml-4 subnav hidden">
+                            @can('journal_entry_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/journal-entries*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.journal-entries.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.journalEntry.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('journal_entry_item_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/journal-entry-items*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.journal-entry-items.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.journalEntryItem.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                        </ul>
+                    </li>
+                @endcan
+                @can('chart_of_account_access')
+                    <li class="items-center">
+                        <a class="has-sub {{ request()->is("admin/system-types*")||request()->is("admin/account-types*")||request()->is("admin/account-categories*")||request()->is("admin/accounts*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="#" onclick="window.openSubNav(this)">
+                            <i class="fa-fw fas c-sidebar-nav-icon fa-cogs">
+                            </i>
+                            {{ trans('cruds.chartOfAccount.title') }}
+                        </a>
+                        <ul class="ml-4 subnav hidden">
+                            @can('system_type_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/system-types*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.system-types.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.systemType.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('account_type_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/account-types*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.account-types.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.accountType.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('account_category_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/account-categories*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.account-categories.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.accountCategory.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('account_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/accounts*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.accounts.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.account.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                        </ul>
+                    </li>
+                @endcan
+                @can('bank_access')
+                    <li class="items-center">
+                        <a class="has-sub {{ request()->is("admin/bank-accounts*")||request()->is("admin/bank-transactions*")||request()->is("admin/account-transfers*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="#" onclick="window.openSubNav(this)">
+                            <i class="fa-fw fas c-sidebar-nav-icon fa-cogs">
+                            </i>
+                            {{ trans('cruds.bank.title') }}
+                        </a>
+                        <ul class="ml-4 subnav hidden">
+                            @can('bank_account_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/bank-accounts*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.bank-accounts.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.bankAccount.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('bank_transaction_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/bank-transactions*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.bank-transactions.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.bankTransaction.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('account_transfer_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/account-transfers*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.account-transfers.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.accountTransfer.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                        </ul>
+                    </li>
+                @endcan
+                @can('fixed_asset_access')
+                    <li class="items-center">
+                        <a class="has-sub {{ request()->is("admin/asset-types*")||request()->is("admin/assets*")||request()->is("admin/asset-depreciations*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="#" onclick="window.openSubNav(this)">
+                            <i class="fa-fw fas c-sidebar-nav-icon fa-cogs">
+                            </i>
+                            {{ trans('cruds.fixedAsset.title') }}
+                        </a>
+                        <ul class="ml-4 subnav hidden">
+                            @can('asset_type_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/asset-types*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.asset-types.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.assetType.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('asset_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/assets*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.assets.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.asset.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('asset_depreciation_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/asset-depreciations*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.asset-depreciations.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.assetDepreciation.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                        </ul>
+                    </li>
+                @endcan
+                @can('user_alert_access')
+                    <li class="items-center">
+                        <a class="{{ request()->is("admin/user-alerts*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.user-alerts.index") }}">
+                            <i class="fa-fw c-sidebar-nav-icon fas fa-bell">
+                            </i>
+                            {{ trans('cruds.userAlert.title') }}
+                        </a>
+                    </li>
+                @endcan
+                @can('subscription_plan_access')
+                    <li class="items-center">
+                        <a class="has-sub {{ request()->is("admin/packages*")||request()->is("admin/subscriptions*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="#" onclick="window.openSubNav(this)">
+                            <i class="fa-fw fas c-sidebar-nav-icon fa-cogs">
+                            </i>
+                            {{ trans('cruds.subscriptionPlan.title') }}
+                        </a>
+                        <ul class="ml-4 subnav hidden">
+                            @can('package_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/packages*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.packages.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.package.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('subscription_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/subscriptions*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.subscriptions.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.subscription.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                        </ul>
+                    </li>
+                @endcan
+                @can('user_management_access')
+                    <li class="items-center">
+                        <a class="has-sub {{ request()->is("admin/permissions*")||request()->is("admin/roles*")||request()->is("admin/users*")||request()->is("admin/teams*")||request()->is("admin/audit-logs*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="#" onclick="window.openSubNav(this)">
+                            <i class="fa-fw fas c-sidebar-nav-icon fa-users">
+                            </i>
+                            {{ trans('cruds.userManagement.title') }}
+                        </a>
+                        <ul class="ml-4 subnav hidden">
+                            @can('permission_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/permissions*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.permissions.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-unlock-alt">
+                                        </i>
+                                        {{ trans('cruds.permission.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('role_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/roles*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.roles.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-briefcase">
+                                        </i>
+                                        {{ trans('cruds.role.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('user_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/users*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.users.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-user">
+                                        </i>
+                                        {{ trans('cruds.user.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('team_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/teams*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.teams.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-users">
+                                        </i>
+                                        {{ trans('cruds.team.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('audit_log_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/audit-logs*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.audit-logs.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-file-alt">
+                                        </i>
+                                        {{ trans('cruds.auditLog.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                        </ul>
+                    </li>
+                @endcan
+                @can('setting_access')
+                    <li class="items-center">
+                        <a class="has-sub {{ request()->is("admin/companies*")||request()->is("admin/company-users*")||request()->is("admin/taxes*")||request()->is("admin/payment-terms*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="#" onclick="window.openSubNav(this)">
+                            <i class="fa-fw fas c-sidebar-nav-icon fa-cogs">
+                            </i>
+                            {{ trans('cruds.setting.title') }}
+                        </a>
+                        <ul class="ml-4 subnav hidden">
+                            @can('company_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/companies*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.companies.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon far fa-building">
+                                        </i>
+                                        {{ trans('cruds.company.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('company_user_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/company-users*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.company-users.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.companyUser.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('tax_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/taxes*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.taxes.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.tax.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                            @can('payment_term_access')
+                                <li class="items-center">
+                                    <a class="{{ request()->is("admin/payment-terms*") ? "sidebar-nav-active" : "sidebar-nav" }}" href="{{ route("admin.payment-terms.index") }}">
+                                        <i class="fa-fw c-sidebar-nav-icon fas fa-cogs">
+                                        </i>
+                                        {{ trans('cruds.paymentTerm.title') }}
+                                    </a>
+                                </li>
+                            @endcan
+                        </ul>
+                    </li>
+                @endcan
+                @if(file_exists(app_path('Http/Controllers/Auth/UserTeamController.php')))
+                    <li class="items-center">
+                        <a href="{{ route("team.show") }}" class="{{ request()->is("team") ? "sidebar-nav-active" : "sidebar-nav" }}">
+                            <i class="fa-fw c-sidebar-nav-icon fas fa-user-friends"></i>
+                            {{ trans('global.my_team') }}
+                        </a>
+                    </li>
+                @endif
+
+
+                @if(file_exists(app_path('Http/Controllers/Auth/UserProfileController.php')))
+                    @can('auth_profile_edit')
+                        <li class="items-center">
+                            <a href="{{ route("profile.show") }}" class="{{ request()->is("profile") ? "sidebar-nav-active" : "sidebar-nav" }}">
+                                <i class="fa-fw c-sidebar-nav-icon fas fa-user-circle"></i>
+                                {{ trans('global.my_profile') }}
+                            </a>
+                        </li>
+                    @endcan
+                @endif
+
+                <li class="items-center">
+                    <a href="#" onclick="event.preventDefault(); document.getElementById('logoutform').submit();" class="sidebar-nav">
+                        <i class="fa-fw fas fa-sign-out-alt"></i>
+                        {{ trans('global.logout') }}
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>

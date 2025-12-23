@@ -1,0 +1,405 @@
+<?php
+
+namespace App\Http\Livewire\Userview\Reporting;
+
+use App\Models\Account;
+use App\Models\JournalEntryItem;
+use App\Models\JournalEntry;
+use Livewire\Component;
+use Carbon\Carbon;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Facades\Response;
+
+class BalanceSheet extends Component
+{
+    public $listCurrentAssets = [], $listNonCurrentAssets = [];
+    public $listCurrentLiabilities = [], $listNonCurrentLiabilities = [];
+    public $listEquities = [];
+    public $year, $month = 'all';
+    public $listMonthly = [], $listYearly = [];
+    public $readyToLoad = false;
+
+    public function mount()
+    {
+        $this->listMonthly = [
+            'January',
+            'February',
+            'March',
+            'April',
+            'May',
+            'June',
+            'July',
+            'August',
+            'September',
+            'October',
+            'November',
+            'December'
+        ];
+
+        // Assuming $journalEntryDates is an array containing your journal entry dates
+        $journalEntryDates = JournalEntry::with(['contact', 'team'])->pluck('date', 'id')->toArray();
+
+        // Extract the years from each journal entry date and add them to the list
+        foreach ($journalEntryDates as $entryDate) {
+            $year = date('Y', strtotime($entryDate));
+            if (!in_array($year, $this->listYearly)) {
+                $this->listYearly[] = $year;
+            }
+        }
+
+        // Sort the list of years if needed
+        sort($this->listYearly);
+
+        // Set the year to the latest year
+        $this->year = end($this->listYearly);
+    }
+
+    public function resetSearch()
+    {
+        // Set the year to the latest year
+        $this->year = end($this->listYearly);
+        $this->reset('month');
+    }
+
+    public function calculateAmount($value)
+    {
+        $netValue = 0;
+
+        if ($this->month == 'all') {
+            // Set the year and month if a specific month is provided
+            $dateFrom = Carbon::now()->setYear($this->year)->startOfYear();
+            $dateTo = Carbon::now()->setYear($this->year)->endOfYear();
+        } else {
+            // Set the start of the year if 'all' is provided
+            $dateFrom = Carbon::now()->setYear($this->year)->setMonth($this->month + 1)->startOfMonth();
+            $dateTo = Carbon::now()->setYear($this->year)->setMonth($this->month + 1)->endOfMonth();
+        }
+
+        $journalItem = JournalEntryItem::where('account_id', $value)
+        ->whereHas('journalEntry', function ($innerSubquery) use ($dateFrom, $dateTo) {
+            $innerSubquery->whereBetween('date', [$dateFrom, $dateTo])
+                          ->where(function ($query) {
+                              $query->where('status', 'complete')
+                                    ->orWhereNull('status');
+                          });
+
+            if ($this->month == 'all') {
+                $innerSubquery->where('is_carry_monthly', 'no');
+            }
+        })
+        ->get();
+
+        foreach ($journalItem as $item) {
+            if ($item->account->accountType->id == 3 || $item->account->accountType->id == 4 || $item->account->accountType->id == 5 ) {
+                $netValue += $item->credit_amount - $item->debit_amount;
+            } else {
+                $netValue += $item->debit_amount - $item->credit_amount;
+            }
+        }
+
+        return $netValue;
+    }
+
+    public function listingCurrentAssets()
+    {
+        if ($this->month == 'all') {
+            // Set the year and month if a specific month is provided
+            $dateFrom = Carbon::now()->setYear($this->year)->startOfYear();
+            $dateTo = Carbon::now()->setYear($this->year)->endOfYear();
+        } else {
+            // Set the start of the year if 'all' is provided
+            $dateFrom = Carbon::now()->setYear($this->year)->setMonth($this->month + 1)->startOfMonth();
+            $dateTo = Carbon::now()->setYear($this->year)->setMonth($this->month + 1)->endOfMonth();
+        }
+
+        $query = Account::where('account_type_id', 1)
+        ->with(['accountType', 'type', 'parentAccount', 'team', 'journalItems' => function ($subquery) use ($dateFrom, $dateTo) {
+            $subquery->whereHas('journalEntry', function ($innerSubquery) use ($dateFrom, $dateTo) {
+                $innerSubquery->whereBetween('date', [$dateFrom, $dateTo]);
+
+                if ($this->month == 'all') {
+                    $innerSubquery->where('is_carry_monthly', 'no');
+                }
+            });
+        }]);
+
+        $this->listCurrentAssets = $query->get();
+    }
+
+    public function listingNonCurrentAssets()
+    {
+        if ($this->month == 'all') {
+            // Set the year and month if a specific month is provided
+            $dateFrom = Carbon::now()->setYear($this->year)->startOfYear();
+            $dateTo = Carbon::now()->setYear($this->year)->endOfYear();
+        } else {
+            // Set the start of the year if 'all' is provided
+            $dateFrom = Carbon::now()->setYear($this->year)->setMonth($this->month + 1)->startOfMonth();
+            $dateTo = Carbon::now()->setYear($this->year)->setMonth($this->month + 1)->endOfMonth();
+        }
+
+        $query = Account::where('account_type_id', 2)
+        ->with(['accountType', 'type', 'parentAccount', 'team', 'journalItems' => function ($subquery) use ($dateFrom, $dateTo) {
+            $subquery->whereHas('journalEntry', function ($innerSubquery) use ($dateFrom, $dateTo) {
+                $innerSubquery->whereBetween('date', [$dateFrom, $dateTo]);
+
+                if ($this->month == 'all') {
+                    $innerSubquery->where('is_carry_monthly', 'no');
+                }
+            });
+        }]);
+
+        $this->listNonCurrentAssets = $query->get();
+    }
+
+    public function listingCurrentLiabilities()
+    {
+        if ($this->month == 'all') {
+            // Set the year and month if a specific month is provided
+            $dateFrom = Carbon::now()->setYear($this->year)->startOfYear();
+            $dateTo = Carbon::now()->setYear($this->year)->endOfYear();
+        } else {
+            // Set the start of the year if 'all' is provided
+            $dateFrom = Carbon::now()->setYear($this->year)->setMonth($this->month + 1)->startOfMonth();
+            $dateTo = Carbon::now()->setYear($this->year)->setMonth($this->month + 1)->endOfMonth();
+        }
+
+        $query = Account::where('account_type_id', 3)
+        ->with(['accountType', 'type', 'parentAccount', 'team', 'journalItems' => function ($subquery) use ($dateFrom, $dateTo) {
+            $subquery->whereHas('journalEntry', function ($innerSubquery) use ($dateFrom, $dateTo) {
+                $innerSubquery->whereBetween('date', [$dateFrom, $dateTo]);
+
+                if ($this->month == 'all') {
+                    $innerSubquery->where('is_carry_monthly', 'no');
+                }
+            });
+        }]);
+
+        $this->listCurrentLiabilities = $query->get();
+    }
+
+    public function listingNonCurrentLiabilities()
+    {
+        if ($this->month == 'all') {
+            // Set the year and month if a specific month is provided
+            $dateFrom = Carbon::now()->setYear($this->year)->startOfYear();
+            $dateTo = Carbon::now()->setYear($this->year)->endOfYear();
+        } else {
+            // Set the start of the year if 'all' is provided
+            $dateFrom = Carbon::now()->setYear($this->year)->setMonth($this->month + 1)->startOfMonth();
+            $dateTo = Carbon::now()->setYear($this->year)->setMonth($this->month + 1)->endOfMonth();
+        }
+
+        $query = Account::where('account_type_id', 4)
+        ->with(['accountType', 'type', 'parentAccount', 'team', 'journalItems' => function ($subquery) use ($dateFrom, $dateTo) {
+            $subquery->whereHas('journalEntry', function ($innerSubquery) use ($dateFrom, $dateTo) {
+                $innerSubquery->whereBetween('date', [$dateFrom, $dateTo]);
+
+                if ($this->month == 'all') {
+                    $innerSubquery->where('is_carry_monthly', 'no');
+                }
+            });
+        }]);
+
+        $this->listNonCurrentLiabilities = $query->get();
+    }
+
+    public function listingEquity()
+    {
+        if ($this->month == 'all') {
+            // Set the year and month if a specific month is provided
+            $dateFrom = Carbon::now()->setYear($this->year)->startOfYear();
+            $dateTo = Carbon::now()->setYear($this->year)->endOfYear();
+        } else {
+            // Set the start of the year if 'all' is provided
+            $dateFrom = Carbon::now()->setYear($this->year)->setMonth($this->month + 1)->startOfMonth();
+            $dateTo = Carbon::now()->setYear($this->year)->setMonth($this->month + 1)->endOfMonth();
+        }
+
+        $query = Account::where('account_type_id', 5)
+        ->with(['accountType', 'type', 'parentAccount', 'team', 'journalItems' => function ($subquery) use ($dateFrom, $dateTo) {
+            $subquery->whereHas('journalEntry', function ($innerSubquery) use ($dateFrom, $dateTo) {
+                $innerSubquery->whereBetween('date', [$dateFrom, $dateTo]);
+
+                if ($this->month == 'all') {
+                    $innerSubquery->where('is_carry_monthly', 'no');
+                }
+            });
+        }]);
+
+        $this->listEquities = $query->get();
+    }
+
+    public function calculateAmountYearly($value)
+    {
+        $netValue = 0;
+
+        if ($this->month == 'all') {
+            // Set the year and month if a specific month is provided
+            $dateFrom = Carbon::now()->setYear($this->year)->startOfYear();
+            $dateTo = Carbon::now()->setYear($this->year)->endOfYear();
+        } else {
+            // Set the start of the year if 'all' is provided
+            $dateFrom = Carbon::now()->setYear($this->year)->setMonth($this->month + 1)->startOfMonth();
+            $dateTo = Carbon::now()->setYear($this->year)->setMonth($this->month + 1)->endOfMonth();
+        }
+
+        $journalItem = JournalEntryItem::where('account_id', $value)
+        ->whereHas('journalEntry', function ($innerSubquery) use ($dateFrom, $dateTo) {
+            $innerSubquery->whereBetween('date', [$dateFrom, $dateTo])
+                          ->where(function ($query) {
+                              $query->where('status', 'complete')
+                                    ->orWhereNull('status');
+                          });
+
+            if ($this->month == 'all') {
+                $innerSubquery->where('is_carry_monthly', 'no');
+            }
+        })
+        ->get();
+
+        foreach ($journalItem as $item) {
+            if ($item->account->accountType->id == 3 || $item->account->accountType->id == 4 || $item->account->accountType->id == 5 ) {
+                $netValue += $item->credit_amount;
+            } else {
+                $netValue += $item->debit_amount - $item->credit_amount;
+            }
+        }
+
+        return $netValue;
+    }
+
+    public function calculateCurrentYearEarning()
+    {
+        if ($this->month == 'all') {
+            // Set the year and month if a specific month is provided
+            $dateFrom = Carbon::now()->setYear($this->year)->startOfYear();
+            $dateTo = Carbon::now()->setYear($this->year)->endOfYear();
+        } else {
+            // Set the start of the year if 'all' is provided
+            $dateFrom = Carbon::now()->setYear($this->year)->setMonth($this->month + 1)->startOfYear();
+            $dateTo = Carbon::now()->setYear($this->year)->setMonth($this->month + 1)->endOfMonth();
+        }
+
+        $incomes = Account::whereIn('account_type_id', [6, 7])
+            ->with(['accountType', 'type', 'parentAccount', 'team', 'journalItems' => function ($subquery) use ($dateFrom, $dateTo) {
+                $subquery->whereHas('journalEntry', function ($innerSubquery) use ($dateFrom, $dateTo) {
+                    $innerSubquery->whereBetween('date', [$dateFrom, $dateTo])
+                          ->where(function ($query) {
+                              $query->where('status', 'complete')
+                                    ->orWhereNull('status');
+                          });
+
+                    if ($this->month == 'all') {
+                        $innerSubquery->where('is_carry_monthly', 'no');
+                    }
+                });
+                $subquery->whereBetween('date', [$dateFrom, $dateTo]);
+            }])
+            ->whereHas('journalItems.journalEntry', function ($subquery) use ($dateFrom, $dateTo) {
+                $subquery->whereBetween('date', [$dateFrom, $dateTo])
+                          ->where(function ($query) {
+                              $query->where('status', 'complete')
+                                    ->orWhereNull('status');
+                          });
+
+                    if ($this->month == 'all') {
+                        $subquery->where('is_carry_monthly', 'no');
+                    }
+            })
+            ->get();
+
+        $income_total = 0;
+
+        foreach ($incomes as $income) {
+            $income_total += $this->calculateAmountYearly($income->id);
+        }
+
+        $expenses = Account::whereIn('account_type_id', [8, 9, 10])
+            ->with(['accountType', 'type', 'parentAccount', 'team', 'journalItems' => function ($subquery) use ($dateFrom, $dateTo) {
+                $subquery->whereHas('journalEntry', function ($innerSubquery) use ($dateFrom, $dateTo) {
+                    $innerSubquery->whereBetween('date', [$dateFrom, $dateTo])
+                          ->where(function ($query) {
+                              $query->where('status', 'complete')
+                                    ->orWhereNull('status');
+                          });
+
+                    if ($this->month == 'all') {
+                        $innerSubquery->where('is_carry_monthly', 'no');
+                    }
+                });
+            }])
+            ->whereHas('journalItems.journalEntry', function ($subquery) use ($dateFrom, $dateTo) {
+                $subquery->whereBetween('date', [$dateFrom, $dateTo])
+                          ->where(function ($query) {
+                              $query->where('status', 'complete')
+                                    ->orWhereNull('status');
+                          });
+
+                    if ($this->month == 'all') {
+                        $subquery->where('is_carry_monthly', 'no');
+                    }
+            })
+            ->get();
+
+        $expense_total = 0;
+
+        foreach ($expenses as $expense) {
+            $expense_total += $this->calculateAmountYearly($expense->id);
+        }
+
+        $netValue = - $income_total - $expense_total;
+
+        return $netValue;
+    }
+
+    public function downloadPdf()
+    {
+        $year = $this->year;
+        $month = $this->month;
+        $listCurrentAssets = $this->listCurrentAssets;
+        $listNonCurrentAssets = $this->listNonCurrentAssets;
+        $listCurrentLiabilities = $this->listCurrentLiabilities;
+        $listNonCurrentLiabilities = $this->listNonCurrentLiabilities;
+        $listEquities = $this->listEquities;
+        $calculateCurrentYearEarning = $this->calculateCurrentYearEarning();
+
+        $data = compact('year', 'month', 'listNonCurrentAssets','listCurrentAssets', 'listNonCurrentLiabilities', 'listCurrentLiabilities', 'listEquities', 'calculateCurrentYearEarning');
+
+        $pdf = PDF::loadView('userview.report.balance-sheet.pdf', $data);
+
+        $filename = 'Balance Sheet.pdf';
+
+        // Set headers for PDF response
+        $headers = [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'inline; filename="' . $filename . '"',
+        ];
+
+        // Output the PDF directly to the browser
+        return Response::stream(
+            function () use ($pdf) {
+                echo $pdf->output();
+            },
+            200,
+            $headers
+        );
+    }
+
+    public function loadPosts()
+    {
+        $this->listingCurrentAssets();
+        $this->listingNonCurrentAssets();
+        $this->listingCurrentLiabilities();
+        $this->listingNonCurrentLiabilities();
+        $this->listingEquity();
+        $this->calculateCurrentYearEarning();
+
+        $this->readyToLoad = true;
+    }
+
+    public function render()
+    {
+        return view('livewire.userview.reporting.balance-sheet');
+    }
+}

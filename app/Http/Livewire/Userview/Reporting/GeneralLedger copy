@@ -1,0 +1,221 @@
+<?php
+
+namespace App\Http\Livewire\Userview\Reporting;
+
+use App\Models\Account;
+use App\Models\AccountType;
+use App\Models\JournalEntryItem;
+use App\Models\JournalEntry;
+use Carbon\Carbon;
+use Livewire\Component;
+
+class GeneralLedger extends Component
+{
+    public $from, $to, $search;
+    public array $listsForFields = [];
+
+    public $year, $month = 'all';
+    public $listMonthly = [], $listYearly = [], $accounts = [];
+
+    public $searchAccount, $account_name_selected;
+
+    public $isOpenDropdown = false;
+
+    public $readyToLoad = false;
+
+    public function mount()
+    {
+        $this->listMonthly = [
+            'January',
+            'February',
+            'March',
+            'April',
+            'May',
+            'June',
+            'July',
+            'August',
+            'September',
+            'October',
+            'November',
+            'December'
+        ];
+
+        // Assuming $journalEntryDates is an array containing your journal entry dates
+        $journalEntryDates = JournalEntry::with(['contact', 'team'])->pluck('date', 'id')->toArray();
+
+        // Extract the years from each journal entry date and add them to the list
+        foreach ($journalEntryDates as $entryDate) {
+            $year = date('Y', strtotime($entryDate));
+            if (!in_array($year, $this->listYearly)) {
+                $this->listYearly[] = $year;
+            }
+        }
+
+        // Sort the list of years if needed
+        sort($this->listYearly);
+
+        // Set the year to the latest year
+        $this->year = end($this->listYearly);
+
+        $this->initListsForFields();
+    }
+
+    public function resetSearch()
+    {
+        $this->reset('search','month');
+        $this->year = end($this->listYearly);
+    }
+
+    protected function initListsForFields(): void
+    {
+        // Retrieve all account types
+        $accountTypes = AccountType::all();
+
+        // Retrieve all accounts
+        $accounts = Account::with(['accountType', 'type', 'parentAccount', 'team'])->get();
+
+        foreach ($accountTypes as $accountType) {
+            $typeName = $accountType->name;
+
+            // Check if the group already exists; if not, create it
+            if (!isset($groupedAccounts[$typeName])) {
+                $groupedAccounts[$typeName] = [];
+            }
+
+            // Loop through the accounts and add them to the appropriate group
+            foreach ($accounts as $key => $account) {
+                if ($accountType->id == $account->account_type_id) {
+                    // Use the account ID as the key
+                    $groupedAccounts[$typeName][$account->id] = $account->name;
+                }
+            }
+        }
+
+        $this->listsForFields['account'] = $groupedAccounts;
+    }
+
+    public function selectedAccount($account_id, $account_name)
+    {
+        $this->searchAccount = $account_name;
+        $this->search = $account_id;
+        $this->isOpenDropdown = false;
+        $this->loadPosts();
+    }
+
+    public function updatedSearchAccount()
+    {
+        // Retrieve all account types
+        $accountTypes = AccountType::all();
+
+        // Initialize an empty array to hold the grouped accounts
+        $groupedAccounts = [];
+
+        // Retrieve all accounts
+        $accountsQuery = Account::with(['accountType', 'type', 'parentAccount', 'team']);
+
+        // Apply search if the search term is provided
+        if ($this->searchAccount) {
+            $accountsQuery->where('name', 'like', '%' . $this->searchAccount . '%');
+        }
+
+        $accounts = $accountsQuery->get();
+
+        // Check if the result set is empty
+        if ($accounts->isEmpty()) {
+            // Handle the case where no data is found
+            $this->listsForFields['account'] = [];
+        } else {
+            foreach ($accountTypes as $accountType) {
+                $typeName = $accountType->name;
+
+                // Check if the group already exists; if not, create it
+                if (!isset($groupedAccounts[$typeName])) {
+                    $groupedAccounts[$typeName] = [];
+                }
+
+                // Loop through the accounts and add them to the appropriate group
+                foreach ($accounts as $key => $account) {
+                    if ($accountType->id == $account->account_type_id) {
+                        // Use the account ID as the key
+                        $groupedAccounts[$typeName][$account->id] = $account->name;
+                    }
+                }
+
+                // Remove account type if it has no associated accounts after searching
+                if (empty($groupedAccounts[$typeName])) {
+                    unset($groupedAccounts[$typeName]);
+                }
+            }
+
+            $this->listsForFields['account'] = $groupedAccounts;
+        }
+        $this->loadPosts();
+    }
+
+    public function updatedMonth()
+    {
+        $this->loadPosts();
+    }
+
+    public function updatedYear()
+    {
+        $this->loadPosts();
+    }
+
+    public function loadPosts()
+    {
+        $this->reset(['accounts']);
+
+        if ($this->month == 'all') {
+            // Set the year and month if a specific month is provided
+            $dateFrom = Carbon::now()->setYear($this->year)->startOfYear();
+            $dateTo = Carbon::now()->setYear($this->year)->endOfYear();
+        } else {
+            // Set the start of the year if 'all' is provided
+            $dateFrom = Carbon::now()->setYear($this->year)->setMonth($this->month + 1)->startOfMonth();
+            $dateTo = Carbon::now()->setYear($this->year)->setMonth($this->month + 1)->endOfMonth();
+        }
+
+        $query = Account::with(['accountType', 'type', 'parentAccount', 'team', 'journalItems' => function ($subquery) use ($dateFrom, $dateTo) {
+            $subquery->whereHas('journalEntry', function ($innerSubquery) use ($dateFrom, $dateTo) {
+                $innerSubquery->whereBetween('date', [$dateFrom, $dateTo]);
+
+                if ($this->month == 'all') {
+                    $innerSubquery->where('is_carry_monthly', 'no');
+                }
+            });
+        }])->orderBy('type_id');
+
+        if($this->search)
+        {
+            $query = $query->where('id', $this->search);
+        }
+
+        $this->accounts = $query->get();
+
+        $this->readyToLoad = true;
+    }
+
+    public function render()
+    {
+
+        // $query = Account::with(['accountType', 'type', 'parentAccount', 'team', 'journalItems' => function ($subquery) use ($dateFrom, $dateTo) {
+        //     $subquery->whereHas('journalEntry', function ($innerSubquery) use ($dateFrom, $dateTo) {
+        //         $innerSubquery->whereBetween('date', [$dateFrom, $dateTo]);
+
+        //         if ($this->month == 'all') {
+        //             $innerSubquery->where('is_carry_monthly', 'no');
+        //         }
+        //     });
+        // }])->orderBy('type_id');
+
+        // if($this->search)
+        // {
+        //     $query = $query->where('id', $this->search);
+        // }
+
+        // $accounts = $query->get();
+
+        return view('livewire.userview.reporting.general-ledger');
+    }
+}
