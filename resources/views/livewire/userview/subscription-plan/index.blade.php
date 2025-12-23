@@ -36,13 +36,16 @@
                     {!! StatusHelper::statusSubscriptionPayment($subscription->status_payment) !!}
                 </td>
                 <td class="py-4 pl-3 pr-4 text-right text-sm font-medium sm:pr-0 align-top">
-                @if($subscription->status_payment == 'approved')
-                   <div class="flex flex-none items-center gap-x-4">
+                <div class="flex flex-none items-center gap-x-4">
+                    <a href="{{ route('user.package-plan.index') }}"
+                        class="rounded-md bg-blueGray-800 px-2.5 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-blueGray-700">Upgrade
+                        / Renew</a>
+                    @if($subscription->status_payment == 'approved')
                         <a href="{{ route('user.subscription.show', $subscription->order_ref)}}" target="_blank"
                             class="hidden rounded-md bg-white px-2.5 py-1.5 text-sm font-semibold text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 sm:block">View
                             receipt</a>
-                    </div>
-                @endif
+                    @endif
+                </div>
                 </td>
             </tr>
         @empty
